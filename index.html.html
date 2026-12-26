@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skill gap analyser</title>
+<meta name="claude:search" content="A skill gap analyser. Pick a career field such as data analyst or web developer, rate your level in each skill, and see a readiness score and what to learn next. Data analyst also compares your ratings with published job-posting figures. Simple coloured bar chart layout.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef2f7;--card:#fff;--ink:#14213d;--soft:#566079;--line:#cfd7e6;--go:#0f7b6c;--gap:#c2410c;--pick:#2f4bd8;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1729;--card:#18233b;--ink:#e8edf8;--soft:#a6b0c8;--line:#2e3b5a;--go:#4fd1bd;--gap:#fb9a62;--pick:#93a5ff;--on:#0f1729}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1729;--card:#18233b;--ink:#e8edf8;--soft:#a6b0c8;--line:#2e3b5a;--go:#4fd1bd;--gap:#fb9a62;--pick:#93a5ff;--on:#0f1729}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:24px 16px}
+h1{font-size:clamp(2rem,7vw,3rem);line-height:1.05;margin:0 0 8px}
+h2{font-size:1.3rem;margin:32px 0 8px}
+p{margin:0 0 12px;color:var(--soft)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:6px}
+button[aria-pressed="true"]{background:var(--pick);border-color:var(--pick);color:var(--on)}
+button:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.skill{background:var(--card);padding:12px;border-bottom:1px solid var(--line)}
+.skill b{display:block;margin-bottom:6px}
+.skill button{font-size:.85rem;padding:4px 10px}
+#score{font-size:3.5rem;font-weight:800;line-height:1}
+.bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden;margin:4px 0 12px}
+.bar i{display:block;height:100%;background:var(--go)}
+li{margin-bottom:8px}
+li span{color:var(--gap);font-weight:800}
+</style>
+</head>
+<body>
+<main>
+<h1>How ready are you for the job?</h1>
+<p>Pick a field and rate each skill honestly. Your score and next steps update as you go.</p>
+<div class="row" id="fields"></div>
+<h2>Rate your skills</h2>
+<div id="skills"></div>
+<h2>Your readiness</h2>
+<div id="score" aria-live="polite"></div>
+<p id="verdict"></p>
+<div id="bars"></div>
+<section id="market"><h2>Job market match</h2>
+<p>Share of data analyst job posts that mention each skill. Choose a study.</p>
+<div class="row" id="sources"></div>
+<p id="about"></p>
+<div id="chart" aria-live="polite"></div></section>
+<h2>Learn these next</h2>
+<ol id="next"></ol>
+<p>Skill lists and weights are a general guide. Compare them with a few real job posts for the role you want.</p>
+<div id="extra"></div>
+<button id="reset">Clear my ratings</button>
+</main>
+<script>
+// Each skill: [name, importance 1-3, first practice task]
+const F={
+"Data analyst":[["SQL",3,"Write joins and group-by queries on a sample sales database."],["Excel",3,"Summarise a dataset with pivot tables and lookups."],["Power BI or Tableau",2,"Build a one-page dashboard from public data."],["Python (pandas)",2,"Clean a messy CSV and chart three findings."],["Statistics",2,"Practise averages, spread, correlation and hypothesis tests."],["Communication",3,"Explain one chart aloud in two minutes."]],
+"Web developer":[["HTML and CSS",3,"Build a responsive portfolio page."],["JavaScript",3,"Make a to-do app without a framework."],["React",2,"Rebuild the to-do app with components."],["Backend and APIs",2,"Create a small REST API with login."],["Databases",2,"Design tables for a library system."],["Git",2,"Push a project to GitHub with clear commits."]],
+"Java developer":[["Core Java",3,"Practise OOP, collections and exceptions."],["Data structures",3,"Solve arrays, strings and hash map problems."],["Spring Boot",3,"Build a CRUD API."],["SQL",2,"Connect your API to a database."],["Testing",1,"Write JUnit tests for your API."],["Git",2,"Use branches and pull requests."]],
+"Cybersecurity":[["Networking",3,"Learn TCP/IP, DNS and ports."],["Linux",3,"Manage users and permissions in a virtual machine."],["Security basics",3,"Study common web risks in the OWASP Top 10."],["Python scripting",2,"Write a script that summarises a log file."],["Log monitoring",2,"Explore sample logs in a SIEM trial."],["Report writing",1,"Write up a lab finding and its fix."]],
+"AI and machine learning":[["Python",3,"Write functions and work with NumPy."],["Maths and statistics",3,"Revise linear algebra and probability."],["Data cleaning",2,"Handle missing values in a public dataset."],["Machine learning",3,"Train and compare two models with scikit-learn."],["Deep learning",1,"Train a small image classifier."],["Deployment",1,"Serve a model through a simple API."]]};
+const L=["None","Beginner","Comfortable","Strong"],KEY="skillgap";
+let s={field:"Data analyst",r:{}};
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&F[v.field]&&v.r)s=v}catch(e){}
+const $=id=>document.getElementById(id);
+const M={
+"India: AccioJob":{about:"328 job descriptions from companies hiring through AccioJob, 2026.",url:"https://acciojob.com/blogs/latest/most-in-demand-data-analytics-skills-in-2026-based-on-328-real-job-descriptions",d:{"Excel":81,"SQL":60,"Power BI or Tableau":43,"Python (pandas)":41}},
+"Skillenai":{about:"3,713 postings in the 90 days to 15 November 2026. New York is the top hiring city, so this is not India-specific.",url:"https://skillenai.com/data/role/data-analyst",d:{"SQL":75,"Python (pandas)":55,"Power BI or Tableau":36,"Excel":19}},
+"OneTwoResume":{about:"580 postings from 400 employers, October 2026.",url:"https://www.onetworesume.com/skills/data-analyst",d:{"SQL":89,"Python (pandas)":69,"Communication":62,"Power BI or Tableau":45,"Excel":19}}};
+let src="India: AccioJob";
+function market(){
+$("market").hidden=s.field!=="Data analyst";
+$("sources").replaceChildren(...Object.keys(M).map(n=>btn(n,n===src,()=>{src=n;draw(n)})));
+const m=M[src],rows=Object.entries(m.d).map(([n,p])=>({n,p,v:s.r["Data analyst"+n]||0}));
+const match=Math.round(rows.reduce((a,k)=>a+k.p*k.v/3,0)/rows.reduce((a,k)=>a+k.p,0)*100);
+const top=rows.filter(k=>k.v<3).sort((a,b)=>b.p*(3-b.v)-a.p*(3-a.v))[0];
+$("about").innerHTML=m.about+' <a style="color:var(--pick)" href="'+m.url+'" target="_blank" rel="noopener">View source</a>';
+$("chart").innerHTML="<p><b>Your demand-weighted match: "+match+"%</b>"+(top?". Biggest gap: "+top.n+".":".")+"</p>"+rows.map(k=>(k.n==="Power BI or Tableau"?"Power BI":k.n)+": in "+k.p+"% of posts. Your level: "+L[k.v]+'<div class="bar" style="margin-bottom:2px"><i style="width:'+k.p+'%;background:var(--pick)"></i></div><div class="bar"><i style="width:'+k.v/3*100+'%"></i></div>').join("")+"<p>Blue is demand, green is your level. Studies count skills differently, so don't average them.</p>";
+}
+// per field: search term, free resources, practice questions
+const X={
+"Data analyst":["data analyst",[["SQLBolt (SQL)","https://sqlbolt.com"],["Kaggle Learn (Python, SQL, charts)","https://www.kaggle.com/learn"],["Microsoft Learn (Power BI)","https://learn.microsoft.com/en-us/training/powerplatform/power-bi"],["Khan Academy (statistics)","https://www.khanacademy.org/math/statistics-probability"]],["What is the difference between WHERE and HAVING?","INNER JOIN and LEFT JOIN: when do you use each?","How do you handle missing values?","Sales dropped last month. How would you investigate?"]],
+"Web developer":["web developer",[["freeCodeCamp","https://www.freecodecamp.org/learn"],["MDN Learn","https://developer.mozilla.org/en-US/docs/Learn_web_development"],["React official tutorial","https://react.dev/learn"],["Pro Git book","https://git-scm.com/book"]],["What is the CSS box model?","Explain promises and async/await.","What is the difference between state and props?","How would you design a login API?"]],
+"Java developer":["java developer",[["dev.java tutorials","https://dev.java/learn/"],["Spring guides","https://spring.io/guides"],["Exercism Java track","https://exercism.org/tracks/java"],["SQLBolt","https://sqlbolt.com"]],["How does a HashMap work?","Interface or abstract class: which and why?","What is dependency injection?","Reverse a linked list and explain the complexity."]],
+"Cybersecurity":["cyber security analyst",[["Cisco Networking Academy","https://www.netacad.com"],["OverTheWire (Linux practice)","https://overthewire.org/wargames/"],["OWASP Top Ten","https://owasp.org/www-project-top-ten/"]],["What happens in a TCP handshake?","Hashing or encryption: what is the difference?","What is SQL injection and how do you prevent it?","You see many failed logins. What do you do?"]],
+"AI and machine learning":["machine learning engineer",[["Google ML Crash Course","https://developers.google.com/machine-learning/crash-course"],["Kaggle Learn","https://www.kaggle.com/learn"],["fast.ai course","https://course.fast.ai"]],["What is overfitting and how do you reduce it?","Precision or recall: when does each matter?","How do you split data for testing?","Explain one model you built and its errors."]]};
+const A=(t,u)=>'<li><a style="color:var(--pick)" href="'+u+'" target="_blank" rel="noopener">'+t+'</a></li>';
+function extra(){
+const[q,res,qs]=X[s.field],e=encodeURIComponent(q);
+$("extra").innerHTML="<h2>See live jobs and required skills</h2><p>Open a few posts and note the skills that repeat.</p><ul>"+A("LinkedIn: "+q+" jobs in India","https://www.linkedin.com/jobs/search/?keywords="+e+"&location=India")+A("Naukri: "+q+" jobs","https://www.naukri.com/"+q.replaceAll(" ","-")+"-jobs")+"</ul><h2>Free learning resources</h2><ul>"+res.map(r=>A(...r)).join("")+"</ul><h2>Interview guide</h2><p>A common fresher path. Companies vary, so check the job post.</p><ol><li>Resume screening: match your skills and projects to the post.</li><li>Online test: aptitude plus basics of your field.</li><li>Technical round: questions, a practical task and your projects.</li><li>HR round: introduce yourself, why this role, why hire you.</li></ol><p>Practise answering these aloud:</p><ul>"+qs.map(x=>"<li>"+x+"</li>").join("")+"</ul><ul>"+A("More interview guides from Naukri Campus","https://www.naukri.com/campus/career-guidance/interview-guidance")+"</ul>";
+}
+function btn(text,on,fn){const b=document.createElement("button");b.textContent=text;b.setAttribute("aria-pressed",on);b.onclick=fn;return b}
+function draw(focus){
+try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}
+$("fields").replaceChildren(...Object.keys(F).map(f=>btn(f,f===s.field,()=>{s.field=f;draw(f)})));
+const list=F[s.field].map(([n,w,t])=>({n,w,t,v:s.r[s.field+n]||0}));
+$("skills").replaceChildren(...list.map(k=>{
+const d=document.createElement("div");d.className="skill";d.innerHTML="<b>"+k.n+"</b>";
+const row=document.createElement("div");row.className="row";
+L.forEach((l,i)=>row.append(btn(l,i===k.v,()=>{s.r[s.field+k.n]=i;draw(k.n+l)})));
+d.append(row);return d}));
+const pct=Math.round(100*list.reduce((a,k)=>a+k.v*k.w,0)/list.reduce((a,k)=>a+3*k.w,0));
+$("score").textContent=pct+"%";
+$("verdict").textContent=pct<35?"Starting out. Focus on the first two skills below.":pct<70?"Building up. Turn your skills into small projects.":"Close to ready. Polish projects and start applying.";
+$("bars").innerHTML=list.map(k=>k.n+": "+L[k.v]+'<div class="bar"><i style="width:'+k.v/3*100+'%"></i></div>').join("");
+const gaps=list.filter(k=>k.v<3).sort((a,b)=>(3-b.v)*b.w-(3-a.v)*a.w).slice(0,3);
+$("next").innerHTML=gaps.length?gaps.map(k=>"<li><span>"+k.n+"</span><br>"+k.t+"</li>").join(""):"<li>No gaps rated. Start mock interviews and apply.</li>";
+market();extra();
+if(focus){const i=F[s.field].findIndex(k=>focus.startsWith(k[0]));const b=[...document.querySelectorAll("button")].find(b=>i<0?b.textContent===focus:b.closest(".skill")&&b.closest(".skill").firstChild.textContent===F[s.field][i][0]&&F[s.field][i][0]+b.textContent===focus);if(b)b.focus()}
+}
+$("reset").onclick=()=>{s.r={};draw()};
+draw();
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 A website that helps students check how ready they are for a job field
 and what to learn next.
 
-**Live site:** https://Skill-analyser.github.io/skill-analyser/
+**Live site:** https://chayashreespchaya.github.io/skill-analyser/
 
 ## Features
 - Five fields: Data analyst, Web developer, Java developer,
